@@ -47,6 +47,8 @@ const STRICT_NOTE = [
 // long run from filling the context with notes.
 const NOTE_CAP = 3;
 
+const STE_TOOLS = ["ste_lint", "say"];
+
 export default function steExtension(pi) {
   const { config, fault } = settings();
   const compiled = newEngine(config);
@@ -68,6 +70,13 @@ export default function steExtension(pi) {
     );
   }
 
+  // The model reads an active `say` or `ste_lint` as "STE is on", so off must
+  // remove them from the tool list too.
+  function setTools(on) {
+    const others = pi.getActiveTools().filter((name) => !STE_TOOLS.includes(name));
+    pi.setActiveTools(on ? [...others, ...STE_TOOLS] : others);
+  }
+
   pi.registerCommand("ste", {
     description: "Toggle STE enforcement. Use \"strict\" to gate every reply.",
     handler: async (args, ctx) => {
@@ -75,6 +84,7 @@ export default function steExtension(pi) {
       if (word === "strict" || word === "strict on") {
         enabled = true;
         strict = true;
+        setTools(true);
         ctx.ui.notify("STE strict: send every reply through the say tool", "info");
         return;
       }
@@ -84,6 +94,7 @@ export default function steExtension(pi) {
         return;
       }
       enabled = word === "" ? !enabled : word !== "off";
+      setTools(enabled);
       if (!enabled) {
         strict = false;
         ctx.ui.setStatus("ste", undefined);
