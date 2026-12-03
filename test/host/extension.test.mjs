@@ -8,8 +8,13 @@ function mockPi(options = () => ({ sections: { other: "Keep this instruction." }
   const sent = [];
   const tools = [];
   const commands = [];
+  let active = ["read", "bash", "ste_lint", "say"];
   const pi = {
     on: (event, handler) => handlers.set(event, handler),
+    getActiveTools: () => [...active],
+    setActiveTools: (names) => {
+      active = names;
+    },
     sendMessage: (message, options) => sent.push({ message, options }),
     registerTool: (definition) => tools.push(definition),
     registerCommand: (name, options) => commands.push({ name, options }),
@@ -30,7 +35,10 @@ function mockPi(options = () => ({ sections: { other: "Keep this instruction." }
     event.systemPromptOptions = options();
     return emit("before_agent_start", event);
   };
-  return { pi, ctx, emit, sent, tools, commands, status, handlers, event, prompt };
+  return {
+    pi, ctx, emit, sent, tools, commands, status, handlers, event, prompt,
+    active: () => active,
+  };
 }
 
 function assistantMessage(text) {
@@ -108,6 +116,22 @@ for (const [label, options] of [
     assert.equal(host.prompt(), undefined);
   });
 }
+
+test("/ste off removes the STE tools, and on and strict add them again", async () => {
+  const host = mockPi();
+  steExtension(host.pi);
+  const command = host.commands.find((c) => c.name === "ste").options;
+
+  await command.handler("off", host.ctx);
+  assert.deepEqual(host.active(), ["read", "bash"]);
+
+  await command.handler("", host.ctx);
+  assert.deepEqual(host.active(), ["read", "bash", "ste_lint", "say"]);
+
+  await command.handler("off", host.ctx);
+  await command.handler("strict", host.ctx);
+  assert.deepEqual(host.active(), ["read", "bash", "ste_lint", "say"]);
+});
 
 test("layer 2 blocks a write that breaks a hard rule", () => {
   const host = mockPi();
